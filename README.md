@@ -1,73 +1,60 @@
-# React + TypeScript + Vite
+# SlugsEra | Clothing storefront and checkout
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+[Visit the store](https://slugsera.com) · [Pricing logic](api/_lib/checkout.ts) · [Payment handlers](api/payment) · [Tests](tests)
 
-Currently, two official plugins are available:
+I built the storefront and checkout for SlugsEra, a clothing brand I co-founded. The store has served 100+ registered users and fulfilled 200+ orders. Customers can pay online through Razorpay or choose cash on delivery.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## How checkout works
 
-## React Compiler
+The browser displays a cart, but the server determines the payable amount. A customer may leave a tab open while an item sells out or an offer changes. Repricing at checkout keeps the order tied to the current catalogue.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+~~~mermaid
+flowchart LR
+  A[React cart] --> B[Server pricing and inventory checks]
+  B --> C[Razorpay order]
+  C --> D[Verify payment signature]
+  B --> E[Cash on delivery]
+  D --> F[Order confirmation]
+  E --> F
+~~~
 
-## Expanding the ESLint configuration
+| Decision | Implementation |
+| --- | --- |
+| Calculate prices and apply eligible promotions | [Shared checkout logic](api/_lib/checkout.ts) |
+| Create an online order and handle retries | [Order creation](api/payment/create-order.ts) |
+| Validate the payment response on the server | [Verification](api/payment/verify.ts) |
+| Handle orders that do not require an online payment | [Cash on delivery](api/payment/cod.ts) |
+| Separate customer communication from payment handling | [Order emails](api/_lib/order-email.ts) and [retry logic](api/_lib/retry-order-emails.ts) |
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## Code and data
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+- [src](src) contains the React and TypeScript storefront, built with Vite.
+- [api](api) contains the serverless handlers. [server](server) contains the separate Node.js and Express service. Starting Express alone does not emulate Vercel's file-based routes.
+- [schema.sql](schema.sql) and [migrations](migrations) document the PostgreSQL data model and its evolution. Use a separate Supabase development project.
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+## Local development
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+Install dependencies for both packages from the repository root.
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+~~~sh
+npm ci
+npm --prefix server ci
+~~~
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+Use [.env.example](.env.example) to configure local development. Use test-mode payment credentials and keep server secrets out of the browser bundle. Check the environment loading in [server/index.ts](server/index.ts) when running the Express service separately.
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+~~~sh
+npm run dev:all
+~~~
+
+For the storefront alone, run `npm run dev`. For the Express service alone, run `npm run dev:backend`. Use a Vercel-compatible environment for the serverless payment routes.
+
+## Verification
+
+~~~sh
+node --test tests/*.test.mjs
+npm run lint
+npm run build
+~~~
+
+The [cash-on-delivery tests](tests/cod.test.mjs) exercise that path separately. For an end-to-end payment check, use Razorpay test mode and a disposable database. Confirm that a retry does not create a second order, a stale cart is repriced, and a failed payment never appears as paid.
