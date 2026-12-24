@@ -4,6 +4,8 @@
 
 I built the storefront and checkout for SlugsEra, a clothing brand I co-founded. The store has served 100+ registered users and fulfilled 200+ orders. Customers can pay online through Razorpay or choose cash on delivery.
 
+![SlugsEra winter collection storefront](https://raw.githubusercontent.com/Igauravvvv/Igauravvvv/main/slugsera.png)
+
 ## How checkout works
 
 The browser displays a cart, but the server determines the payable amount. A customer may leave a tab open while an item sells out or an offer changes. Repricing at checkout keeps the order tied to the current catalogue.
